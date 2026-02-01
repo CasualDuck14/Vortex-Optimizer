@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body { 
+            background: #0f0f0f; color: #e0e0e0; font-family: 'Segoe UI', monospace; 
+            margin: 0; padding: 0; overflow: hidden; user-select: none;
+            display: flex; flex-direction: column; height: 100vh;
+        }
+        /* UI COMPONENTS */
+        .title-bar { height: 35px; background: #1a1a1a; display: flex; align-items: center; justify-content: space-between; padding: 0 15px; -webkit-app-region: drag; border-bottom: 1px solid #333; }
+        .controls button { -webkit-app-region: no-drag; background: none; border: none; color: #888; cursor: pointer; font-size: 14px; margin-left: 10px; }
+        .controls button:hover { color: white; }
+        .close-btn:hover { color: #ff4444 !important; }
+
+        .main-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0; height: 100%; }
+        
+        /* LEFT PANEL */
+        .left-panel { 
+            padding: 40px; border-right: 1px solid #222; 
+            display: flex; flex-direction: column; align-items: center; 
+        }
+        h1 { font-size: 2.5rem; letter-spacing: 4px; color: #fff; text-shadow: 0 0 10px rgba(255, 255, 255, 0.2); margin: 0; }
+        .subtitle { color: #666; font-size: 0.8rem; letter-spacing: 1px; margin-bottom: 40px; }
+
+        .btn { 
+            padding: 18px 0; font-size: 1.1rem; cursor: pointer; border-radius: 4px; 
+            font-family: 'Segoe UI', monospace; font-weight: bold; border: 2px solid; 
+            transition: all 0.2s; width: 100%; margin-bottom: 15px;
+        }
+        .btn-nuke { background: rgba(255, 68, 68, 0.1); border-color: #ff4444; color: #ff4444; }
+        .btn-nuke:hover { background: #ff4444; color: black; box-shadow: 0 0 20px #ff4444; }
+        .btn-restore { background: rgba(0, 255, 157, 0.1); border-color: #00ff9d; color: #00ff9d; }
+        .btn-restore:hover { background: #00ff9d; color: black; box-shadow: 0 0 20px #00ff9d; }
+
+        /* RIGHT PANEL TABS */
+        .right-panel { background: #111; display: flex; flex-direction: column; }
+        .tabs { display: flex; background: #1a1a1a; }
+        .tab { 
+            flex: 1; padding: 10px; text-align: center; cursor: pointer; 
+            color: #666; font-size: 0.9rem; border-bottom: 2px solid transparent; 
+        }
+        .tab.active { color: white; border-bottom: 2px solid #ff4444; background: #222; }
+        
+        .tab-content { flex: 1; padding: 20px; overflow-y: auto; display: none; }
+        .tab-content.active { display: block; }
+
+        /* LOGS */
+        .log-entry { margin-bottom: 5px; border-bottom: 1px solid #222; padding-bottom: 2px; font-size: 0.85rem; }
+
+        /* SETTINGS */
+        .setting-group { margin-bottom: 25px; }
+        .setting-label { color: #0078d4; font-weight: bold; margin-bottom: 10px; display: block; }
+        .input-row { display: flex; gap: 10px; margin-bottom: 10px; }
+        input[type="text"] { 
+            flex: 1; background: #222; border: 1px solid #444; color: white; padding: 8px; font-family: monospace; 
+        }
+        .btn-small { padding: 8px 15px; background: #333; border: none; color: white; cursor: pointer; }
+        .btn-small:hover { background: #444; }
+
+        .tag-list { display: flex; flex-wrap: wrap; gap: 5px; }
+        .tag { background: #222; padding: 5px 10px; border-radius: 4px; font-size: 0.8rem; border: 1px solid #333; display: flex; align-items: center; gap: 5px;}
+        .tag span { cursor: pointer; color: #ff4444; font-weight: bold; }
+        
+        .toggle-row { display: flex; align-items: center; justify-content: space-between; background: #1a1a1a; padding: 15px; border-radius: 4px; border: 1px solid #333; }
+        .status-dot { width: 10px; height: 10px; background: #444; border-radius: 50%; display: inline-block; margin-right: 10px;}
+        .active-dot { background: #00ff9d; box-shadow: 0 0 10px #00ff9d; }
+
+        /* GRAPH */
+        .graph-container { width: 100%; height: 150px; background: #000; border: 1px solid #333; position: relative; margin-top: auto; }
+        canvas { width: 100%; height: 100%; display: block; }
+    </style>
+</head>
+<body>
+    <div class="title-bar">
+        <span>VORTEX // V2.0</span>
+        <div class="controls">
+            <button onclick="ipcRenderer.send('app-minimize')">_</button>
+            <button class="close-btn" onclick="ipcRenderer.send('app-close')">X</button>
+        </div>
+    </div>
+
+    <div class="main-grid">
+        <div class="left-panel">
+            <h1>VORTEX</h1>
+            <div class="subtitle">NUCLEAR OPTIMIZER</div>
+            
+            <button class="btn btn-nuke" onclick="ipcRenderer.send('run-optimization')">ENGAGE NUKE</button>
+            <button class="btn btn-restore" onclick="ipcRenderer.send('stop-optimization')">RESTORE</button>
+
+            <div class="graph-container">
+                <div style="position:absolute; top:5px; right:5px; font-size:1.2rem; font-weight:bold; color:#fff" id="memVal">--%</div>
+                <canvas id="ramGraph"></canvas>
+            </div>
+        </div>
+
+        <div class="right-panel">
+            <div class="tabs">
+                <div class="tab active" onclick="switchTab('logs')">SYSTEM LOGS</div>
+                <div class="tab" onclick="switchTab('settings')">CONFIGURATION</div>
+            </div>
+
+            <div id="logs" class="tab-content active">
+                <div id="logContent"></div>
+            </div>
+
+            <div id="settings" class="tab-content">
+                
+                <div class="toggle-row">
+                    <div>
+                        <span id="pilotDot" class="status-dot"></span>
+                        <strong>AUTO-PILOT MODE</strong>
+                        <div style="font-size:0.8rem; color:#666; margin-top:5px;">Automatically engages when games launch</div>
+                    </div>
+                    <button id="pilotBtn" class="btn-small" onclick="togglePilot()">OFF</button>
+                </div>
+                <br>
+
+                <div class="setting-group">
+                    <span class="setting-label">WHITELIST (DO NOT KILL)</span>
+                    <div class="input-row">
+                        <input type="text" id="whiteInput" placeholder="App Name (e.g. spotify)">
+                        <button class="btn-small" onclick="addItem('whitelist')">ADD</button>
+                    </div>
+                    <div class="tag-list" id="whitelistTags"></div>
+                </div>
+
+                <div class="setting-group">
+                    <span class="setting-label">MY GAMES (AUTO-DETECT)</span>
+                    <div class="input-row">
+                        <input type="text" id="gameInput" placeholder="Process Name (e.g. valorant)">
+                        <button class="btn-small" onclick="addItem('games')">ADD</button>
+                    </div>
+                    <div class="tag-list" id="gameTags"></div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { ipcRenderer } = require('electron');
+        let config = { whitelist: [], games: [], autoPilot: false };
+
+        // --- UI LOGIC ---
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.querySelector(`.tab[onclick="switchTab('${tabName}')"]`).classList.add('active');
+            document.getElementById(tabName).classList.add('active');
+        }
+
+        function renderTags() {
+            // Whitelist
+            const wList = document.getElementById('whitelistTags');
+            wList.innerHTML = '';
+            config.whitelist.forEach(app => {
+                wList.innerHTML += `<div class="tag">${app} <span onclick="removeItem('whitelist', '${app}')">×</span></div>`;
+            });
+
+            // Games
+            const gList = document.getElementById('gameTags');
+            gList.innerHTML = '';
+            config.games.forEach(game => {
+                gList.innerHTML += `<div class="tag" style="border-color:#0078d4">${game} <span onclick="removeItem('games', '${game}')">×</span></div>`;
+            });
+
+            // Auto Pilot
+            const pBtn = document.getElementById('pilotBtn');
+            const pDot = document.getElementById('pilotDot');
+            if (config.autoPilot) {
+                pBtn.innerText = "ON"; pBtn.style.color = "#00ff9d";
+                pDot.classList.add('active-dot');
+            } else {
+                pBtn.innerText = "OFF"; pBtn.style.color = "#666";
+                pDot.classList.remove('active-dot');
+            }
+        }
+
+        function addItem(type) {
+            const input = document.getElementById(type === 'whitelist' ? 'whiteInput' : 'gameInput');
+            const val = input.value.trim();
+            if (val && !config[type].includes(val)) {
+                config[type].push(val);
+                input.value = '';
+                save();
+            }
+        }
+
+        function removeItem(type, val) {
+            config[type] = config[type].filter(x => x !== val);
+            save();
+        }
+
+        function togglePilot() {
+            config.autoPilot = !config.autoPilot;
+            save();
+        }
+
+        function save() {
+            renderTags();
+            ipcRenderer.send('save-config', config);
+        }
+
+        // --- IPC LISTENERS ---
+        ipcRenderer.on('config-loaded', (event, loadedConfig) => {
+            config = loadedConfig;
+            renderTags();
+        });
+
+        ipcRenderer.on('log-update', (event, msg) => {
+            if (msg.startsWith("MEM:")) {
+                updateGraph(parseInt(msg.split(":")[1]));
+                return;
+            }
+            // Auto-Pilot Feedback
+            if (msg === "ENGAGE") { 
+                addLog("AUTO-PILOT: GAME DETECTED. ENGAGING...", "#00ff9d");
+                ipcRenderer.send('run-optimization');
+                return;
+            }
+            if (msg === "RESTORE") {
+                addLog("AUTO-PILOT: GAME CLOSED. RESTORING...", "#0078d4");
+                ipcRenderer.send('stop-optimization');
+                return;
+            }
+            if (msg === "NO_CHANGE") return;
+
+            addLog(msg, msg.includes("HIBERNATED") ? "#ff4444" : "#888");
+        });
+
+        function addLog(msg, color) {
+            const div = document.createElement('div');
+            div.className = 'log-entry';
+            div.innerText = msg;
+            div.style.color = color;
+            document.getElementById('logContent').appendChild(div);
+            document.getElementById('logs').scrollTop = 10000;
+        }
+
+        // --- GRAPH ---
+        const canvas = document.getElementById('ramGraph');
+        const ctx = canvas.getContext('2d');
+        let history = new Array(60).fill(0);
+        
+        function resizeCanvas() { canvas.width = canvas.offsetWidth; canvas.height = canvas.offsetHeight; }
+        window.addEventListener('resize', resizeCanvas); resizeCanvas();
+
+        function updateGraph(val) {
+            history.shift(); history.push(val);
+            document.getElementById('memVal').innerText = val + "%";
+            const w = canvas.width; const h = canvas.height;
+            ctx.clearRect(0,0,w,h);
+            ctx.strokeStyle = '#222'; ctx.beginPath(); 
+            for(let i=0;i<w;i+=20){ctx.moveTo(i,0);ctx.lineTo(i,h);} ctx.stroke();
+            
+            ctx.strokeStyle = '#ff4444'; ctx.lineWidth = 2; ctx.beginPath();
+            const step = w/(history.length-1);
+            for(let i=0;i<history.length;i++){
+                const y = h - ((history[i]/100)*h);
+                if(i===0)ctx.moveTo(0,y); else ctx.lineTo(i*step,y);
+            }
+            ctx.stroke();
+        }
+        setInterval(() => ipcRenderer.send('get-stats'), 1000);
+    </script>
+</body>
+</html>

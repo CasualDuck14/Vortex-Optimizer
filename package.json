@@ -1,0 +1,47 @@
+{
+  "name": "vortex-optimizer",
+  "version": "1.0.0",
+  "description": "Nuclear Gaming Optimizer",
+  "main": "main.js",
+  "author": "Charlie",
+  "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CasualDuck14/Vortex-Optimizer.git"
+  },
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "latest",
+    "electron-builder": "latest"
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
+  },
+  "build": {
+    "appId": "com.charlie.vortex",
+    "productName": "Vortex Optimizer",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "CasualDuck14",
+        "repo": "vortex-optimizer"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "icon.ico",
+      "requestedExecutionLevel": "requireAdministrator"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Vortex Optimizer",
+      "runAfterFinish": true
+    }
+  }
+}
